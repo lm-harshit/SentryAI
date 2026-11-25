@@ -1,0 +1,9 @@
+
+venv/
+__pycache__/
+*.pyc
+.env
+.ipynb_checkpoints/
+ml-engine/data/raw/*
+ml-engine/data/processed/*
+ml-engine/models/*
