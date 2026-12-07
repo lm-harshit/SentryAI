@@ -1,9 +1,35 @@
-
+# Python
 venv/
+.venv/
 __pycache__/
 *.pyc
-.env
 .ipynb_checkpoints/
-ml-engine/data/raw/*
-ml-engine/data/processed/*
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and build files
+node_modules/
+dist/
+.vite/
+*.local
+
+# Large datasets
+ml-engine/data/raw/
+ml-engine/data/processed/
+
+# ML models
 ml-engine/models/*
+!ml-engine/models/isolation_forest_q1_2023.joblib
+!ml-engine/models/isolation_forest_january.joblib
+
+# Logs
+*.log
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
