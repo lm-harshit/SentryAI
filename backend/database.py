@@ -1,14 +1,19 @@
 from pymongo import MongoClient
+from backend.config import DATABASE_NAME, MONGO_URI
 
 client = MongoClient(
-    "mongodb://127.0.0.1:27017/",
+    MONGO_URI,
     serverSelectionTimeoutMS=5000
 )
 
-db = client["sentryai"]
+db = client[DATABASE_NAME]
 
 predictions_collection = db["predictions"]
 
 client.admin.command("ping")
+predictions_collection.create_index(
+    [("simulation_session", 1), ("serial_number", 1), ("telemetry_date", -1)]
+)
+predictions_collection.create_index("created_at")
 
-print("Connected to MongoDB successfully!")
+print(f"Connected to MongoDB database {db.name}.")

@@ -1,10 +1,17 @@
 
+import argparse
 import time
 import json
 from pathlib import Path
+from uuid import uuid4
 
 import pandas as pd
 import requests
+
+if __package__:
+    from .config import API_BASE_URL, verify_simulator_target
+else:
+    from config import API_BASE_URL, verify_simulator_target
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +30,7 @@ CACHE_FILE = (
     / "simulator_cache_alerts.json"
 )
 
-API_URL = "http://127.0.0.1:8000/predict"
+API_URL = f"{API_BASE_URL}/predict"
 INTERVAL = 2
 
 START_DAY = 8
@@ -158,8 +165,9 @@ def load_telemetry():
     return records_by_day
 
 
-def run_simulator():
+def run_simulator(once=False, interval=INTERVAL):
 
+    verify_simulator_target(requests)
     records_by_day = load_telemetry()
 
     print("\n====================================")
@@ -170,7 +178,7 @@ def run_simulator():
     print("Period: March 8-15")
     print("Nodes:", len(NODES))
     print("API:", API_URL)
-    print("Interval:", INTERVAL, "seconds")
+    print("Interval:", interval, "seconds")
 
     print("\nClassification thresholds:")
     print("Warning boundary:", ANOMALY_THRESHOLD)
@@ -182,6 +190,7 @@ def run_simulator():
 
     while True:
 
+        simulation_session = uuid4().hex
         for day_index, day_records in enumerate(records_by_day):
 
             cycle += 1
@@ -207,8 +216,9 @@ def run_simulator():
 
                     response = requests.post(
                         API_URL,
-                        json=telemetry,
-                        timeout=10
+                        json={**telemetry, "simulation_session": simulation_session},
+                        timeout=10,
+                        allow_redirects=False,
                     )
 
                     response.raise_for_status()
@@ -226,8 +236,12 @@ def run_simulator():
                         f"{telemetry['serial_number']} | "
                         f"Score: {score:.6f} | "
                         f"Severity: {severity} | "
-                        f"Actual Failure: {telemetry['failure']}"
+                        f"Historical Failure Label: {result['actual_failure']}"
                     )
+                    if result["deterioration"]["severe"]:
+                        print("  Severe Deterioration Detected")
+                    if result["actual_failure"] == 1:
+                        print("  Recorded Historical Failure")
 
                 except requests.RequestException as error:
 
@@ -246,16 +260,25 @@ def run_simulator():
 
             print(
                 f"\nSix nodes processed. "
-                f"Waiting {INTERVAL} seconds..."
+                f"Waiting {interval} seconds..."
             )
 
-            time.sleep(INTERVAL)
+            if once and day_index == len(records_by_day) - 1:
+                return
+            time.sleep(interval)
 
 
 if __name__ == "__main__":
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--once", action="store_true", help="Replay the cache once and exit.")
+    parser.add_argument("--interval", type=float, default=INTERVAL, help="Seconds between days.")
+    args = parser.parse_args()
+    if args.interval < 0:
+        parser.error("--interval must be nonnegative")
+
     try:
-        run_simulator()
+        run_simulator(once=args.once, interval=args.interval)
 
     except KeyboardInterrupt:
         print("\nSentryAI alert simulator stopped.")

@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 
 import { getPredictions } from './services/api';
+import { DriveEvidence, DriveHistory, ObservationFlags } from './DriveEvidence';
 
 const SMART_FIELDS = [
   ['SMART 5', 'smart_5_raw'],
@@ -52,15 +53,15 @@ function formatDate(value) {
 function getSeverity(item) {
   if (!item) return 'Waiting';
 
-  if (!item.is_anomaly) return 'Normal';
+  if (item.severity) return item.severity;
 
   const score = Number(item.anomaly_score);
 
   if (!Number.isFinite(score)) return 'Unknown';
 
   if (score < CRITICAL_THRESHOLD) return 'Critical';
-
-  return 'Warning';
+  if (score < ANOMALY_THRESHOLD) return 'Warning';
+  return 'Normal';
 }
 
 function getSeverityColor(severity) {
@@ -511,11 +512,21 @@ function App() {
                         </span>
                         <span className="text-gray-500 text-right">
                           {prediction
-                            ? formatDate(prediction.telemetry_date || prediction.created_at)
+                            ? prediction.telemetry_date || formatDate(prediction.created_at)
                             : 'No data received'}
                         </span>
                       </div>
 
+                      <ObservationFlags prediction={prediction} />
+                      {prediction && (
+                        <button
+                          type="button"
+                          className="text-[10px] text-green-400 hover:underline"
+                          onClick={() => setSelectedPrediction(prediction)}
+                        >
+                          View details
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1094,7 +1105,7 @@ function App() {
                     MODEL: <span className="text-white">{selectedPrediction.drive_model || 'N/A'}</span>
                   </p>
                   <p className="text-gray-400">
-                    TELEMETRY DATE: <span className="text-white">{formatDate(selectedPrediction.telemetry_date)}</span>
+                    TELEMETRY DATE: <span className="text-white">{selectedPrediction.telemetry_date || 'N/A'}</span>
                   </p>
                 </div>
               </div>
@@ -1141,6 +1152,9 @@ function App() {
                   An anomaly flag indicates unusual telemetry, not a confirmed hardware failure.
                 </p>
               </div>
+
+              <DriveEvidence prediction={selectedPrediction} />
+              <DriveHistory key={selectedPrediction.prediction_id} prediction={selectedPrediction} />
 
               {/* CLASSIFICATION THRESHOLDS */}
               <div className="rounded-xl border border-white/[0.07] p-4 mb-6">
